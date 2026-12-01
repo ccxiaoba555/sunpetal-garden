@@ -1,0 +1,30 @@
+/* Sunpetal Garden — page chrome. The game itself is a fixed 1280x800 canvas
+   that scales to the window; nothing here is part of the game. */
+html, body {
+  margin: 0;
+  padding: 0;
+  background: #e9dfc9;
+}
+body {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.stage {
+  line-height: 0;
+}
+#game {
+  width: min(1280px, 100vw);
+  height: auto;
+  max-height: 100vh;
+  display: block;
+  background: #fdf3d0;
+  box-shadow: 0 8px 32px rgba(61, 47, 30, 0.25);
+}
+#selftest {
+  position: absolute;
+  left: -9999px;
+  top: -9999px;
+  line-height: 1;
+}
