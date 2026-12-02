@@ -5,7 +5,7 @@
 // code — no image files, so the game runs offline from its own folder.
 
 import {
-  CROPS, CROP_BY_ID, LAYOUT, PALETTE, SEASONS, TOOLS, VIEW_H, VIEW_W,
+  COIN_GOAL, CROPS, CROP_BY_ID, LAYOUT, PALETTE, SEASONS, TOOLS, VIEW_H, VIEW_W,
   seasonDay, seasonForDay,
 } from './config.js';
 import {
@@ -54,7 +54,7 @@ export function layoutHits(state) {
     }
   });
   hits.endDay = { x: 1092, y: 736, w: 168, h: 48 };
-  hits.sell = { x: 1032, y: 252, w: 232, h: 42 };
+  hits.sell = { x: 1032, y: 258, w: 232, h: 42 };
   hits.sound = { x: 1236, y: 12, w: 32, h: 32 };
   hits.start = { x: 540, y: 590, w: 200, h: 56 };
   hits.again = { x: 540, y: 600, w: 200, h: 56 };
@@ -297,7 +297,7 @@ function drawTopBar(ctx, state) {
   ctx.fillText(`🪙 ${state.coins} coins`, 252, 26);
   ctx.font = '13px "Trebuchet MS", sans-serif';
   ctx.fillStyle = PALETTE.inkSoft;
-  ctx.fillText(`goal ${600}c · earned ${state.earned}c`, 252, 50);
+  ctx.fillText(`goal ${COIN_GOAL}c · earned ${state.earned}c`, 252, 50);
 
   // Weather.
   ctx.font = '20px "Trebuchet MS", sans-serif';
@@ -616,17 +616,17 @@ function drawSide(ctx, state) {
   const season = seasonOf(state);
   ctx.font = '13px "Trebuchet MS", sans-serif';
   ctx.fillStyle = PALETTE.inkSoft;
-  ctx.fillText(`Earn 600 coins by Day 28.`, x + 16, gy + 24);
+  ctx.fillText(`Earn ${COIN_GOAL} coins by Day 28.`, x + 16, gy + 24);
   ctx.fillText(`Day ${state.day} · ${Math.max(0, 28 - state.day)} days left`, x + 16, gy + 44);
   ctx.fillStyle = '#e8ddc8';
   roundRect(ctx, x + 16, gy + 58, 232, 12, 6);
   ctx.fill();
   ctx.fillStyle = PALETTE.coin;
-  roundRect(ctx, x + 16, gy + 58, 232 * Math.min(1, state.earned / 600), 12, 6);
+  roundRect(ctx, x + 16, gy + 58, 232 * Math.min(1, state.earned / COIN_GOAL), 12, 6);
   ctx.fill();
   ctx.fillStyle = PALETTE.ink;
   ctx.font = '700 13px "Trebuchet MS", sans-serif';
-  ctx.fillText(`${state.earned} / 600 coins earned`, x + 16, gy + 86);
+  ctx.fillText(`${state.earned} / ${COIN_GOAL} coins earned`, x + 16, gy + 86);
 
   // Season pick.
   const py = 440;
@@ -711,7 +711,7 @@ function drawTitle(ctx, state) {
     '🧺  Harvest when READY, sell at the market stand for coins.',
     '🌦  Each season has a pick: it grows faster, yields double, pays more.',
     '🥀  Ripe crops wilt after 2 nights. Weeds choke growth — shovel them.',
-    '🎯  Earn 600 coins by Day 28 to become a Master Gardener.',
+    `🎯  Earn ${COIN_GOAL} coins by Day 28 to become a Master Gardener.`,
   ];
   lines.forEach((line, i) => ctx.fillText(line, 380, 260 + i * 34));
 
@@ -755,16 +755,17 @@ function drawEnd(ctx, state) {
   ctx.fillStyle = PALETTE.ink;
   ctx.font = '18px "Trebuchet MS", sans-serif';
   const rows = [
-    `Coins earned: ${state.earned}  (goal was 600)`,
+    `Coins earned: ${state.earned}  (goal was ${COIN_GOAL})`,
     `Coins in hand: ${state.coins}`,
     `Crops planted: ${state.planted}  ·  harvested: ${state.harvested}`,
     `Days tended: 28 — spring to winter, one garden.`,
   ];
+  if (state.finalSale > 0) rows.push(`Final market run: +${state.finalSale}c for the last basket.`);
   rows.forEach((row, i) => ctx.fillText(row, 640, 270 + i * 36));
 
   ctx.font = '15px Georgia, serif';
   ctx.fillStyle = PALETTE.inkSoft;
-  ctx.fillText(state.earned >= 600
+  ctx.fillText(state.earned >= COIN_GOAL
     ? 'The garden fed the whole village. Come back next season!'
     : 'A good start — next season, plant the season pick early and water daily.', 640, 440);
 

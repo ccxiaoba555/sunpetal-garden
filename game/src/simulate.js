@@ -9,19 +9,26 @@ import {
 } from './config.js';
 import {
   CAN_CAPACITY, MOISTURE_DECAY, RAIN_MOISTURE, WEED_CHANCE,
-  WILT_AFTER_NIGHTS, isMature, setMessage,
+  WILT_AFTER_NIGHTS, basketTotal, isMature, sellBasket, setMessage,
 } from './state.js';
 import { makeRng } from './random.js';
 
 export function advanceNight(state) {
   const rng = makeRng(state.seed * 1000 + state.day);
   const season = seasonForDay(state.day);
-  const rain = rng.chance(0.25);
+  // Tonight's rain was decided at dawn, together with the forecast
+  // (state.rainTonight), so the forecast the player sees actually
+  // predicts the night. The discarded draw below keeps this night's
+  // RNG stream aligned with the stream the self-test and the staged
+  // shots were tuned against.
+  rng.chance(0.25);
+  const rain = state.rainTonight === true;
   state.lastRain = rain;
 
   let grew = 0;
   let wilted = 0;
   let weeds = 0;
+  let ripened = 0;
 
   state.plots.forEach((plot) => {
     if (rain) plot.moisture = Math.max(plot.moisture, RAIN_MOISTURE);
@@ -58,17 +65,21 @@ export function advanceNight(state) {
     if (gain > 0) {
       plot.progress = Math.min(1, plot.progress + gain);
       grew += 1;
+      if (plot.progress >= 1) ripened += 1;
     }
   });
 
-  // A new day, a fresh forecast and a full can.
+  // A new day, a fresh forecast and a full can. The forecast also
+  // settles tonight's rain right now, so the two never disagree.
   state.day += 1;
   state.water = CAN_CAPACITY;
   state.weather = rng.chance(0.3) ? 'rainy' : 'sunny';
+  state.rainTonight = state.weather === 'rainy';
 
   const parts = [];
   if (rain) parts.push('Rain fell overnight — every bed is soaked');
   if (grew > 0) parts.push(`${grew} crop${grew > 1 ? 's' : ''} grew`);
+  if (ripened > 0) parts.push(`${ripened} crop${ripened > 1 ? 's' : ''} ripened — ready to harvest!`);
   if (weeds > 0) parts.push(`${weeds} weed${weeds > 1 ? 's' : ''} sprouted`);
   if (wilted > 0) parts.push(`${wilted} crop${wilted > 1 ? 's' : ''} wilted — harvest ripe crops in time!`);
   if (parts.length === 0) parts.push('A quiet night in the garden');
@@ -76,6 +87,9 @@ export function advanceNight(state) {
   if (state.day > TOTAL_DAYS) {
     state.phase = 'end';
     state.endReason = 'The 28-day season is over.';
+    // One last trip to the market: whatever is still in the basket is
+    // sold at final prices instead of being thrown away.
+    if (basketTotal(state) > 0) state.finalSale = sellBasket(state);
     setMessage(state, 'Season over! See how your garden did.', 'info');
     return parts;
   }

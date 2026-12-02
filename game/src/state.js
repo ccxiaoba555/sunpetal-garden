@@ -35,6 +35,7 @@ export function createGame(seed = 20261202) {
     plots,
     selectedTool: 'can',
     weather: 'sunny', // sunny | rainy (tonight's forecast, set at dawn)
+    rainTonight: false, // decided together with the forecast at dawn
     lastRain: false,
     harvested: 0,
     planted: 0,
@@ -46,6 +47,7 @@ export function createGame(seed = 20261202) {
     popups: [],
     animTime: 0,
     endReason: '',
+    finalSale: 0, // coins from the automatic last-basket sale at season end
   };
 }
 
@@ -65,6 +67,9 @@ export function sellPrice(state, cropId) {
   const crop = CROP_BY_ID[cropId];
   let price = crop.sell * dailyPriceMultiplier(cropId, state.day);
   if (isFeatured(state, cropId)) price *= 1.25;
+  // Winter grows slow but pays more — the side panel and the season
+  // blurb both promise it, so the price has to keep the promise.
+  if (seasonOf(state).id === 'winter') price *= 1.3;
   return Math.max(1, Math.round(price));
 }
 

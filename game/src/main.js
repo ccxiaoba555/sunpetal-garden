@@ -21,17 +21,76 @@ canvas.height = VIEW_H;
 let state = shotName ? stageShot(shotName) : createGame(20261202);
 state.muted = false;
 
+let lastEndDayAt = 0;
 function endDay() {
   if (state.phase !== 'play') return;
+  // A fast double click must not skip two nights (ripe crops would wilt).
+  const now = performance.now();
+  if (now - lastEndDayAt < 300) return;
+  lastEndDayAt = now;
   advanceNight(state);
   sfx('day');
 }
 
 function restart() {
-  state = createGame(20261202);
+  // Restart IN PLACE: the input handlers close over this exact state
+  // object, so rebinding the variable would leave every click acting
+  // on the dead, ended game while the fresh one renders.
+  Object.assign(state, createGame(20261202));
   state.muted = isMuted();
   state.phase = 'play';
+  clearSave();
   setMessage(state, 'A fresh season! Day 1 — Spring. Plant your first seeds!', 'info');
+}
+
+// --- Save / resume -----------------------------------------------------
+// A 28-day season is a long sit; keep a snapshot in localStorage so a
+// refresh or a closed tab does not lose the run. Only plain data is
+// stored — particles, popups and hover state always start fresh.
+const SAVE_KEY = 'sunpetal-garden-save-v1';
+const SAVE_FIELDS = [
+  'seed', 'day', 'coins', 'earned', 'water', 'seeds', 'basket', 'plots',
+  'selectedTool', 'weather', 'rainTonight', 'lastRain', 'harvested',
+  'planted', 'message', 'messageTone',
+];
+
+function snapshotOf(s) {
+  const snap = {};
+  SAVE_FIELDS.forEach((f) => { snap[f] = s[f]; });
+  return JSON.stringify(snap);
+}
+
+function clearSave() {
+  try { window.localStorage.removeItem(SAVE_KEY); } catch (e) { /* storage unavailable */ }
+}
+
+let lastSnapshot = '';
+function persistSave() {
+  if (state.phase === 'play') {
+    const snap = snapshotOf(state);
+    if (snap !== lastSnapshot) {
+      lastSnapshot = snap;
+      try { window.localStorage.setItem(SAVE_KEY, snap); } catch (e) { /* storage unavailable */ }
+    }
+  } else if (state.phase === 'end' && lastSnapshot !== '') {
+    lastSnapshot = '';
+    clearSave();
+  }
+}
+
+function restoreSave() {
+  try {
+    const raw = window.localStorage.getItem(SAVE_KEY);
+    if (!raw) return false;
+    const snap = JSON.parse(raw);
+    if (!snap || !Array.isArray(snap.plots) || snap.plots.length !== 20) return false;
+    SAVE_FIELDS.forEach((f) => { if (f in snap) state[f] = snap[f]; });
+    state.phase = 'play';
+    setMessage(state, `Welcome back — Day ${state.day}. Pick up right where you left off.`, 'info');
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
 
 const api = {
@@ -62,6 +121,7 @@ function tick(now) {
   });
   state.popups = state.popups.filter((p) => p.life > 0);
   render(state);
+  persistSave();
   window.requestAnimationFrame(tick);
 }
 
@@ -140,6 +200,7 @@ if (selftest) {
   // Staged screenshot: one deterministic frame, no loop.
   render(state);
 } else {
+  restoreSave();
   window.addEventListener('pointerdown', () => { unlockAudio(); startMusic(); }, { once: true });
   window.requestAnimationFrame(tick);
 }
